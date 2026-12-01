@@ -62,6 +62,13 @@ export function initEpdWorkbench(root, hassProvider, hostEl = null) {
   }, 10000);
 }
 
+export function destroyEpdWorkbench() {
+  if (_pollTimer) {
+    clearInterval(_pollTimer);
+    _pollTimer = null;
+  }
+}
+
 // 兼容独立页面加载
 if (typeof document !== "undefined") {
   document.addEventListener("DOMContentLoaded", () => {
@@ -1407,9 +1414,14 @@ function initSettingsForm() {
           const nextConfig = cloneScheduleConfig();
           nextConfig.fallback_mode = "weather_date";
           await saveScheduleConfig(nextConfig);
+          alert("⛅ 已将闲时模式设为天气早报，并通知网关开始同步！");
+        } else {
+          const data = await requestJson("/api/trigger", { method: "POST" });
+          if (!data || data.status !== "ok") {
+            throw new Error(data && data.message ? data.message : "网关触发失败");
+          }
+          alert(data.message || "⛅ 已通知网关开始同步！");
         }
-        const data = await requestJson("/api/trigger", { method: "POST" });
-        alert(data.message || "⛅ 天气早报已切换为当前生效模式并推送到墨水屏！");
         await loadSchedule();
       } catch (err) {
         alert("推送失败: " + err.message);
@@ -1479,9 +1491,14 @@ function initSettingsForm() {
           const nextConfig = cloneScheduleConfig();
           nextConfig.fallback_mode = "calendar_todo";
           await saveScheduleConfig(nextConfig);
+          alert("📅 已将闲时模式设为今日日程，并通知网关开始同步！");
+        } else {
+          const data = await requestJson("/api/trigger", { method: "POST" });
+          if (!data || data.status !== "ok") {
+            throw new Error(data && data.message ? data.message : "网关触发失败");
+          }
+          alert(data.message || "📅 已通知网关开始同步！");
         }
-        const data = await requestJson("/api/trigger", { method: "POST" });
-        alert(data.message || "📅 今日日程已切换为当前生效模式并推送到墨水屏！");
         await loadSchedule();
       } catch (err) {
         alert("推送失败: " + err.message);

@@ -1,7 +1,7 @@
 # EPD E-Paper Wireless Gateway (`epd_gateway`)
 ### 4.2寸三色墨水屏无线网关 · Home Assistant 独立集成插件
 
-[![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
+[![hacs_badge](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/integration)
 [![GitHub release](https://img.shields.io/github/v/release/eastwoodnet/epd-gateway-ha?include_prereleases)](https://github.com/eastwoodnet/epd-gateway-ha/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Validate](https://github.com/eastwoodnet/epd-gateway-ha/actions/workflows/validate.yaml/badge.svg)](https://github.com/eastwoodnet/epd-gateway-ha/actions/workflows/validate.yaml)
@@ -13,7 +13,7 @@
 - 📅 **今日日程看板**（支持 Google Calendar/Apple/Outlook iCal 订阅，或直接绑定 HA 日历实体）
 - 🖼️ **3卡槽三色抖动相册工作台**（内置 Atkinson/Floyd-Steinberg 抖动算法与红色印章）
 - 🕒 **24小时可视化排程甘特图**（智能子时段优先排序，按时自动切换天气、日程、相册与硬件万年历）
-- 📌 **全端打通的即时便签系统**（HA `notify` 原生实体 + 服务调用 + iPhone 快捷指令 GET/POST 推送秒级刷屏）
+- 📌 **全端打通的即时便签系统**（HA `notify` 原生实体 + 服务调用 + iPhone 快捷指令推送秒级刷屏）
 
 ---
 
@@ -27,18 +27,12 @@
 
 ## 🛠️ 安装方法
 
-### 推荐方式：通过 HACS 安装
-
-#### 1. 添加自定义仓库
+### 推荐方式：通过 HACS 官方商店一键安装
+本项目已被 **HACS 官方默认商店** 正式收录，无需手动添加自定义仓库：
 1. 打开 Home Assistant，点击左侧边栏的 **HACS**。
-2. 点击右上角菜单（三个点） -> 选择 **自定义存储库 (Custom repositories)**。
-3. 在弹窗中输入本仓库地址：`https://github.com/eastwoodnet/epd-gateway-ha`
-4. 类别 (Type) 选择 **集成 (Integration)**，点击 **添加**。
-
-#### 2. 下载并安装
-1. 在 HACS 列表中搜索 **EPD 墨水屏无线网关**。
-2. 点击右下角 **下载 (Download)**。
-3. 下载完成后，根据提示 **重启 Home Assistant**。
+2. 直接在搜索框中输入 **`EPD`** 或 **`epd_gateway`**，找到 **EPD E-Paper Wireless Gateway (墨水屏无线网关)**。
+3. 点击右下角 **下载 (Download)**。
+4. 下载完成后，根据提示 **重启 Home Assistant**。
 
 ---
 

@@ -43,7 +43,7 @@ class EpdActiveModeSensor(SensorEntity):
     _attr_has_entity_name = True
     _attr_unique_id = f"{DOMAIN}_active_mode"
     _attr_name = "当前生效画面模式 (Active Mode)"
-    _attr_icon = "mdi:Monitor-dashboard"
+    _attr_icon = "mdi:monitor-dashboard"
 
     def __init__(self, coordinator: EpdGatewayCoordinator) -> None:
         self.coordinator = coordinator

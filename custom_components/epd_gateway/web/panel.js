@@ -1,5 +1,5 @@
-import "./static/js/dithering.js?v=0.4.1";
-import { initEpdWorkbench } from "./static/js/app.js?v=0.4.1";
+import "./static/js/dithering.js?v=0.4.3";
+import { destroyEpdWorkbench, initEpdWorkbench } from "./static/js/app.js?v=0.4.3";
 
 window.EPD_API_PREFIX = "/api/epd_gateway";
 
@@ -56,6 +56,10 @@ class EpdGatewayPanel extends HTMLElement {
 
     shadow.append(styleLink, container);
     initEpdWorkbench(shadow, () => this._hass, this);
+  }
+
+  disconnectedCallback() {
+    destroyEpdWorkbench();
   }
 }
 
