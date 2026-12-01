@@ -39,8 +39,10 @@ class MemoManager:
         duration_min: int = 120,
         sender: str = "手机推送",
         theme: str = "red_alert",
+        now_dt=None,
+        lang: str = "zh",
     ) -> MemoState:
-        now = time.time()
+        now = time.time() if now_dt is None else now_dt.timestamp()
         state = MemoState(
             active=True,
             title=title,
@@ -51,7 +53,7 @@ class MemoManager:
             sender=sender,
             theme=theme,
         )
-        rendered = render_memo_image(state.title, state.text, state.sender, state.expire_at)
+        rendered = render_memo_image(state.title, state.text, state.sender, state.expire_at, now=now_dt, lang=lang)
         self._write_state(state)
         self._state = state
         self._cached_bin = rendered
@@ -65,8 +67,18 @@ class MemoManager:
         duration_min: int = 120,
         sender: str = "Web后台",
         theme: str = "red_alert",
+        now_dt=None,
+        lang: str = "zh",
     ) -> Dict[str, Any]:
-        state = self.set_memo(text=text, title=title, duration_min=duration_min, sender=sender, theme=theme)
+        state = self.set_memo(
+            text=text,
+            title=title,
+            duration_min=duration_min,
+            sender=sender,
+            theme=theme,
+            now_dt=now_dt,
+            lang=lang,
+        )
         data = state.model_dump()
         data["remaining_sec"] = max(0, int(state.expire_at - time.time()))
         return data
@@ -107,7 +119,7 @@ class MemoManager:
         data["remaining_sec"] = max(0, int(self._state.expire_at - time.time()))
         return data
 
-    def get_bin_data(self) -> Optional[bytes]:
+    def get_bin_data(self, now_dt=None, lang: str = "zh") -> Optional[bytes]:
         if not self.is_active():
             return None
         if self._cached_bin is None:
@@ -116,6 +128,8 @@ class MemoManager:
                 self._state.text,
                 self._state.sender,
                 self._state.expire_at,
+                now=now_dt,
+                lang=lang,
             )
             self._cached_bin = rendered
         return self._cached_bin

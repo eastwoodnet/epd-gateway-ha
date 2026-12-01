@@ -47,5 +47,18 @@
       "invalid_weather_city": "天气城市名称格式无效",
       "invalid_ical_url": "iCal 订阅链接必须以 http://、https:// 或 webcal:// 开头"
     }
+  },
+  "entity": {
+    "sensor": {
+      "active_mode": {
+        "name": "当前生效画面模式"
+      },
+      "last_sync_status": {
+        "name": "网关同步状态"
+      },
+      "last_sync_time": {
+        "name": "网关上次同步时间"
+      }
+    }
   }
 }

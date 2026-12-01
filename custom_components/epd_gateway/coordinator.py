@@ -154,6 +154,26 @@ class EpdGatewayCoordinator:
         self.last_rendered_png: Optional[bytes] = None
         self.last_updated_dt: Optional[datetime] = None
         self.last_effective_mode: str = "photo_album"
+        self.gateway_status: Dict[str, Any] = {}
+        self.gateway_online: Optional[bool] = None
+
+    def get_language(self) -> str:
+        """Return 'en' or 'zh' based on Home Assistant's configured language."""
+        ha_lang = getattr(getattr(self.hass, "config", None), "language", None)
+        if ha_lang and not str(ha_lang).lower().startswith("zh"):
+            return "en"
+        return "zh"
+
+    async def async_refresh_gateway_status(self) -> Optional[Dict[str, Any]]:
+        """Poll ESP32 /api/status to expose sync health and diagnostics in HA."""
+        status = await self.notifier.fetch_status()
+        if status is not None:
+            self.gateway_status = status
+            self.gateway_online = True
+        else:
+            self.gateway_online = False
+        self.notify_listeners()
+        return status
 
     def get_ha_timezone(self):
         """Return Home Assistant's configured tzinfo without mutating process TZ."""
@@ -224,6 +244,8 @@ class EpdGatewayCoordinator:
         self.notifier.trigger_sync_background()
 
     async def async_activate_memo(self, req: MemoRequest):
+        now_dt = self.get_local_now()
+        lang = self.get_language()
         state = await self._run_in_executor(
             self.memo_mgr.set_memo,
             req.text,
@@ -231,6 +253,8 @@ class EpdGatewayCoordinator:
             req.duration_min,
             req.sender,
             req.theme,
+            now_dt,
+            lang,
         )
         self.notify_listeners()
         self.notifier.trigger_sync_background()
@@ -651,11 +675,13 @@ class EpdGatewayCoordinator:
         now_ts = now_dt.timestamp()
         effective_mode = "photo_album"
 
+        lang = self.get_language()
+
         # 1. First priority: Instant Memo override
         if self.memo_mgr.is_active(now_ts):
             self._last_dispatched_mode = "memo"
             effective_mode = "memo"
-            bin_data = await self._run_in_executor(self.memo_mgr.get_bin_data)
+            bin_data = await self._run_in_executor(self.memo_mgr.get_bin_data, now_dt, lang)
             memo_state = self.memo_mgr.get_state()
             remain_sec = max(30, int(memo_state.expire_at - now_ts))
             next_pull_sec = min(remain_sec, 3600)
@@ -728,11 +754,14 @@ class EpdGatewayCoordinator:
                 if photo_bytes and len(photo_bytes) == FRAME_BYTES:
                     bin_data = photo_bytes
                 else:
+                    empty_tip = "No photos uploaded yet" if lang == "en" else "相册卡槽未配置，请在 Web 后台上传照片"
                     bin_data = await self._run_in_executor(
                         render_clock_image,
                         self.settings_mgr.settings.screen_width,
                         self.settings_mgr.settings.screen_height,
-                        "相册卡槽未配置，请在 Web 后台上传照片",
+                        empty_tip,
+                        now_dt,
+                        lang,
                     )
 
             elif active_mode == "weather_date":
@@ -743,6 +772,8 @@ class EpdGatewayCoordinator:
                     w_data,
                     self.settings_mgr.settings.screen_width,
                     self.settings_mgr.settings.screen_height,
+                    now_dt,
+                    lang,
                 )
 
             elif active_mode == "calendar_todo":
@@ -752,6 +783,8 @@ class EpdGatewayCoordinator:
                     cal_data,
                     self.settings_mgr.settings.screen_width,
                     self.settings_mgr.settings.screen_height,
+                    now_dt,
+                    lang,
                 )
 
             else:
@@ -759,11 +792,13 @@ class EpdGatewayCoordinator:
                     render_clock_image,
                     self.settings_mgr.settings.screen_width,
                     self.settings_mgr.settings.screen_height,
-                    f"模式: {active_mode}",
+                    f"Mode: {active_mode}" if lang == "en" else f"模式: {active_mode}",
+                    now_dt,
+                    lang,
                 )
 
         if not bin_data:
-            bin_data = await self._run_in_executor(render_clock_image)
+            bin_data = await self._run_in_executor(render_clock_image, 400, 300, "EPD Gateway", now_dt, lang)
 
         content_hash = hashlib.md5(bin_data).hexdigest()
         etag = f'"{content_hash}"'
@@ -811,7 +846,14 @@ class EpdGatewayCoordinator:
             return self.last_rendered_png
 
         w_data = await self.async_get_weather_data()
-        bin_data = await self._run_in_executor(render_weather_image, w_data)
+        bin_data = await self._run_in_executor(
+            render_weather_image,
+            w_data,
+            400,
+            300,
+            self.get_local_now(),
+            self.get_language(),
+        )
         self.last_rendered_bin = bin_data
         self.last_rendered_png = await self._run_in_executor(epd_bytes_to_preview_png, bin_data)
         self.last_updated_dt = self.get_local_now()

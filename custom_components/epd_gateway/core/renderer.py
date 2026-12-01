@@ -238,11 +238,22 @@ def epd_bytes_to_preview_png(raw_bytes: bytes) -> bytes:
     return buf.getvalue()
 
 
-def render_memo_image(title: str, text: str, sender: str, expire_at: float, width: int = 400, height: int = 300) -> bytes:
+def render_memo_image(
+    title: str,
+    text: str,
+    sender: str,
+    expire_at: float,
+    width: int = 400,
+    height: int = 300,
+    now: Optional[datetime] = None,
+    lang: str = "zh",
+) -> bytes:
     """
     渲染桌面即时便签卡片 (400x300 三色点阵)
     顶部红色醒目标签，中间自适应换行正文，底部保留时长倒计时
     """
+    is_en = str(lang).lower().startswith("en")
+    now_dt = now if now is not None else datetime.now().astimezone()
     title = clean_text(title)
     text = clean_text(text)
     sender = clean_text(sender)
@@ -256,7 +267,7 @@ def render_memo_image(title: str, text: str, sender: str, expire_at: float, widt
     font_title = get_font(20, bold=True)
     font_sub = get_font(13)
 
-    now_str = datetime.now().strftime("%H:%M")
+    now_str = now_dt.strftime("%H:%M")
     sender_label = fit_text(draw, f"[{sender} {now_str}]", font_sub, width // 2)
     sender_width = draw.textlength(sender_label, font=font_sub)
     title = fit_text(draw, title, font_title, int(width - 45 - sender_width))
@@ -313,30 +324,45 @@ def render_memo_image(title: str, text: str, sender: str, expire_at: float, widt
 
     # 3. 底部状态与自动恢复说明条
     draw.line([(15, height - 32), (width - 15, height - 32)], fill=(255, 0, 0), width=1)
-    exp_dt = datetime.fromtimestamp(expire_at)
+    exp_dt = datetime.fromtimestamp(expire_at, tz=now_dt.tzinfo)
     exp_str = exp_dt.strftime("%H:%M")
-    footer_text = f"● 持续展示至 {exp_str} 自动恢复常规排程"
+    footer_text = f"● Displayed until {exp_str}, then resumes schedule" if is_en else f"● 持续展示至 {exp_str} 自动恢复常规排程"
     draw.text((width // 2, height - 18), footer_text, font=font_sub, fill=(0, 0, 0), anchor="mm")
 
     return image_to_raw(img, width, height)
 
 
-def render_clock_image(width: int = 400, height: int = 300, info: str = "墨水屏数据中继服务") -> bytes:
+def render_clock_image(
+    width: int = 400,
+    height: int = 300,
+    info: str = "墨水屏数据中继服务",
+    now: Optional[datetime] = None,
+    lang: str = "zh",
+) -> bytes:
     """
     渲染日期卡片，避免分钟级内容变化导致墨水屏频繁全刷。
     """
+    is_en = str(lang).lower().startswith("en")
     img = Image.new("RGB", (width, height), (255, 255, 255))
     draw = ImageDraw.Draw(img)
 
-    now = datetime.now()
-    date_str = now.strftime("%Y年%m月%d日")
-    weekdays = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"]
+    now = now if now is not None else datetime.now().astimezone()
+    if is_en:
+        date_str = now.strftime("%Y-%m-%d")
+        weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+        banner_title = "EPD E-Paper Wireless Gateway"
+        status_tip = "· System Online · Scheduled Sync ·"
+    else:
+        date_str = now.strftime("%Y年%m月%d日")
+        weekdays = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"]
+        banner_title = "墨水屏数据中继服务"
+        status_tip = "· 系统状态正常 · 定时同步中 ·"
     weekday_str = weekdays[now.weekday()]
 
     draw.rectangle([(8, 8), (width - 9, height - 9)], outline=(255, 0, 0), width=2)
 
     font_sub = get_font(15)
-    draw.text((width // 2, 40), "墨水屏数据中继服务", font=font_sub, fill=(255, 0, 0), anchor="mm")
+    draw.text((width // 2, 40), banner_title, font=font_sub, fill=(255, 0, 0), anchor="mm")
     draw.line([(50, 58), (width - 50, 58)], fill=(255, 0, 0), width=1)
 
     font_clock = get_font(36, bold=True)
@@ -345,7 +371,7 @@ def render_clock_image(width: int = 400, height: int = 300, info: str = "墨水�
     draw.text((width // 2, 190), weekday_str, font=font_week, fill=(0, 0, 0), anchor="mm")
 
     font_tip = get_font(13)
-    draw.text((width // 2, 245), "· 系统状态正常 · 定时同步中 ·", font=font_tip, fill=(255, 0, 0), anchor="mm")
+    draw.text((width // 2, 245), status_tip, font=font_tip, fill=(255, 0, 0), anchor="mm")
     draw.text((width // 2, 270), fit_text(draw, clean_text(info), font_tip, width - 40), font=font_tip, fill=(0, 0, 0), anchor="mm")
 
     return image_to_raw(img, width, height)
@@ -412,7 +438,13 @@ def _time_digit_font(size: int = 12, bold: bool = True):
     return get_font(size)
 
 
-def render_weather_image(weather_data: dict, width: int = 400, height: int = 300) -> bytes:
+def render_weather_image(
+    weather_data: dict,
+    width: int = 400,
+    height: int = 300,
+    now: Optional[datetime] = None,
+    lang: str = "zh",
+) -> bytes:
     """
     400x300 原生点阵天气卡片 (报刊风):
     正文用 Zen Hei Sharp 点阵字 (关闭抗锯齿, 加粗=右移 1px 叠印); 大温度用 DejaVu Bold 关闭抗锯齿渲染。
@@ -488,11 +520,14 @@ def render_weather_image(weather_data: dict, width: int = 400, height: int = 300
     t_max = weather_data.get("temp_max", "--")
 
     # 报头
-    now = datetime.now()
-    wk = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"][now.weekday()]
+    is_en = str(lang).lower().startswith("en")
+    now = now if now is not None else datetime.now().astimezone()
+    wk_list = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] if is_en else ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"]
+    wk = wk_list[now.weekday()]
     d.rectangle([(0, 0), (width - 1, 34)], fill=BLK)
     d.rectangle([(0, 0), (9, 34)], fill=RED)
-    header_title = fit_text(d, f"天气早报 {city}", _sharp_font(16), 210)
+    header_prefix = "Weather" if is_en else "天气早报"
+    header_title = fit_text(d, f"{header_prefix} {city}", _sharp_font(16), 210)
     T((22, 17), header_title, 16, WHT, True, "lm")
     T((width - 14, 17), f"{now.strftime('%Y.%m.%d')} {wk}", 16, WHT, False, "rm")
 
@@ -501,25 +536,36 @@ def render_weather_image(weather_data: dict, width: int = 400, height: int = 300
     icon(20, 50)
     w = big((76, 74), temp_c, 50)
     T((76 + w + 4, 60), "℃", 16, bold=True)
-    T((22, 116), fit_text(d, f"当前：{desc}", _sharp_font(16), 170), 16, bold=True)
-    T((22, 142), f"温差：{t_min}℃ ~ {t_max}℃", 16)
+    cur_label = f"Now: {desc}" if is_en else f"当前：{desc}"
+    range_label = f"Range: {t_min}~{t_max}℃" if is_en else f"温差：{t_min}℃ ~ {t_max}℃"
+    T((22, 116), fit_text(d, cur_label, _sharp_font(16), 170), 16, bold=True)
+    T((22, 142), range_label, 16)
     d.rectangle([(20, 168), (184, 198)], outline=BLK, width=1)
     try:
-        tip = "天气湿冷 宜添衣" if int(float(feels)) <= 12 else ("天气炎热 注意防暑" if int(float(feels)) >= 30 else "体感舒适 出行愉快")
+        feels_val = int(float(feels))
+        if is_en:
+            tip = "Chilly · Dress warm" if feels_val <= 12 else ("Hot · Stay hydrated" if feels_val >= 30 else "Comfortable weather")
+        else:
+            tip = "天气湿冷 宜添衣" if feels_val <= 12 else ("天气炎热 注意防暑" if feels_val >= 30 else "体感舒适 出行愉快")
     except ValueError:
-        tip = "出行请留意天气"
-    if any(k in desc for k in ["雨", "雪", "雷"]):
-        tip = "有降水 出行带伞"
-    elif any(k in desc for k in ["霾", "雾", "沙"]):
-        tip = "空气欠佳 宜戴口罩"
+        tip = "Check forecast" if is_en else "出行请留意天气"
+    if any(k in desc.lower() for k in ["雨", "雪", "雷", "rain", "snow", "storm"]):
+        tip = "Bring an umbrella" if is_en else "有降水 出行带伞"
+    elif any(k in desc.lower() for k in ["霾", "雾", "沙", "fog", "haze"]):
+        tip = "Low visibility" if is_en else "空气欠佳 宜戴口罩"
     T((102, 183), tip, 14, anchor="mm")
 
     # 右栏 (若绑定了 Home Assistant 室内温湿度传感器则优先展示室内温湿度，否则展示体感温度与相对湿度)
     indoor_temp = weather_data.get("indoor_temp")
     indoor_humidity = weather_data.get("indoor_humidity")
-    row1 = ("室内温度", f"{indoor_temp}℃") if indoor_temp not in (None, "", "--") else ("体感温度", f"{feels}℃")
-    row2 = ("室内湿度", f"{indoor_humidity}%") if indoor_humidity not in (None, "", "--") else ("相对湿度", f"{humidity}%")
-    rows = [row1, row2, ("实时风向", wind_dir), ("风速", wind_spd or "--")]
+    if is_en:
+        row1 = ("Indoor Temp", f"{indoor_temp}℃") if indoor_temp not in (None, "", "--") else ("Feels Like", f"{feels}℃")
+        row2 = ("Indoor Hum", f"{indoor_humidity}%") if indoor_humidity not in (None, "", "--") else ("Humidity", f"{humidity}%")
+        rows = [row1, row2, ("Wind Dir", wind_dir), ("Wind Spd", wind_spd or "--")]
+    else:
+        row1 = ("室内温度", f"{indoor_temp}℃") if indoor_temp not in (None, "", "--") else ("体感温度", f"{feels}℃")
+        row2 = ("室内湿度", f"{indoor_humidity}%") if indoor_humidity not in (None, "", "--") else ("相对湿度", f"{humidity}%")
+        rows = [row1, row2, ("实时风向", wind_dir), ("风速", wind_spd or "--")]
     for i, (k, v) in enumerate(rows):
         y = 54 + i * 38
         T((214, y), k, 16)
@@ -542,13 +588,24 @@ def render_weather_image(weather_data: dict, width: int = 400, height: int = 300
         source_label = "Home Assistant"
     else:
         source_label = clean_text(source_raw)
-    stale_suffix = " (离线缓存)" if weather_data.get("stale") else ""
-    T((width // 2, 289), f"实况气象与环境数据 · {source_label}{stale_suffix}", 14, anchor="mm")
+    if is_en:
+        stale_suffix = " (Cached)" if weather_data.get("stale") else ""
+        footer = f"Live Weather · {source_label}{stale_suffix}"
+    else:
+        stale_suffix = " (离线缓存)" if weather_data.get("stale") else ""
+        footer = f"实况气象与环境数据 · {source_label}{stale_suffix}"
+    T((width // 2, 289), footer, 14, anchor="mm")
 
     return image_to_raw(img, width, height)
 
 
-def render_calendar_image(calendar_data: dict, width: int = 400, height: int = 300) -> bytes:
+def render_calendar_image(
+    calendar_data: dict,
+    width: int = 400,
+    height: int = 300,
+    now: Optional[datetime] = None,
+    lang: str = "zh",
+) -> bytes:
     """
     400x300 原生点阵日程看板 (报刊风格):
     - 严格 400x300 原生 1X 点阵，无抗锯齿，文字笔画锋利清晰
@@ -574,12 +631,14 @@ def render_calendar_image(calendar_data: dict, width: int = 400, height: int = 3
         d.line([(x, y0), (x, y1)], fill=fill, width=w)
 
     # 1. 顶部报头 (0 ~ 34px)
-    now = datetime.now()
-    wk = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"][now.weekday()]
+    is_en = str(lang).lower().startswith("en")
+    now = now if now is not None else datetime.now().astimezone()
+    wk_list = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] if is_en else ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"]
+    wk = wk_list[now.weekday()]
     d.rectangle([(0, 0), (width - 1, 34)], fill=BLK)
     d.rectangle([(0, 0), (9, 34)], fill=RED)
 
-    T((22, 17), "今日日程安排", 16, WHT, True, "lm")
+    T((22, 17), "Today's Schedule" if is_en else "今日日程安排", 16, WHT, True, "lm")
     T((width - 14, 17), f"{now.strftime('%Y.%m.%d')} {wk}", 16, WHT, False, "rm")
 
     events = calendar_data.get("events", [])
@@ -593,8 +652,8 @@ def render_calendar_image(calendar_data: dict, width: int = 400, height: int = 3
         d.rectangle([(icx + 14, icy - 38), (icx + 20, icy - 26)], fill=RED)
         T((icx, icy + 10), str(now.day), 24, BLK, True, "mm")
 
-        T((width // 2, 185), "今日暂无日程安排", 16, BLK, True, "mm")
-        T((width // 2, 214), "享受专注与从容的自由时光", 14, BLK, False, "mm")
+        T((width // 2, 185), "No events scheduled today" if is_en else "今日暂无日程安排", 16, BLK, True, "mm")
+        T((width // 2, 214), "Enjoy your free & focused time" if is_en else "享受专注与从容的自由时光", 14, BLK, False, "mm")
 
     else:
         max_show = 4
@@ -608,12 +667,12 @@ def render_calendar_image(calendar_data: dict, width: int = 400, height: int = 3
             cur_y = y_start + i * slot_height
             is_ongoing = ev.get("is_ongoing", False)
             is_all_day = ev.get("is_all_day", False)
-            title = clean_text(ev.get("title", "未命名日程"))
+            title = clean_text(ev.get("title", "Untitled" if is_en else "未命名日程"))
             loc = clean_text(ev.get("location", ""))
             desc = clean_text(ev.get("description", ""))
 
             if is_all_day:
-                time_str = "全天"
+                time_str = "All Day" if is_en else "全天"
             else:
                 st = ev.get("start_time", "--:--")
                 et = ev.get("end_time", "")
@@ -626,7 +685,7 @@ def render_calendar_image(calendar_data: dict, width: int = 400, height: int = 3
             if is_ongoing:
                 d.rectangle([(10, cur_y + 3), (14, cur_y + slot_height - 9)], fill=RED)
                 d.rectangle([(width - 64, cur_y + 4), (width - 12, cur_y + 22)], fill=RED)
-                T((width - 38, cur_y + 13), "进行中", 14, WHT, True, "mm")
+                T((width - 38, cur_y + 13), "NOW" if is_en else "进行中", 14, WHT, True, "mm")
                 title_max_w = width - title_x - 56
             else:
                 d.rectangle([(10, cur_y + 5), (13, cur_y + slot_height - 11)], fill=BLK)
@@ -645,17 +704,19 @@ def render_calendar_image(calendar_data: dict, width: int = 400, height: int = 3
 
             detail = loc if loc else desc
             if detail:
-                sub_text = fit_text(d, f"地点: {detail}" if loc else detail, _sharp_font(14), width - title_x - 16)
+                loc_prefix = f"Loc: {detail}" if is_en else f"地点: {detail}"
+                sub_text = fit_text(d, loc_prefix if loc else detail, _sharp_font(14), width - title_x - 16)
                 T((title_x, cur_y + 28), sub_text, 14, BLK, False)
             elif is_all_day:
-                T((title_x, cur_y + 28), "全天安排", 14, BLK, False)
+                T((title_x, cur_y + 28), "All-day event" if is_en else "全天安排", 14, BLK, False)
 
             if i < len(display_events) - 1:
                 hl(cur_y + slot_height - 4, 10, width - 10, 1)
 
         if has_more:
             remain = len(events) - max_show
-            T((width - 14, y_start + max_show * slot_height - 8), f"+ 还有 {remain} 项日程...", 12, BLK, False, "ra")
+            more_txt = f"+ {remain} more..." if is_en else f"+ 还有 {remain} 项日程..."
+            T((width - 14, y_start + max_show * slot_height - 8), more_txt, 12, BLK, False, "ra")
 
     # 4. 底部状态栏 (276 ~ 300px)
     hl(276, 0, width - 1, 1)
@@ -666,20 +727,33 @@ def render_calendar_image(calendar_data: dict, width: int = 400, height: int = 3
     status = calendar_data.get("status", "ok")
     total_cnt = len(events)
 
-    if status == "error":
-        err_detail = calendar_data.get("error_detail") or calendar_data.get("message", "网络连接异常")
-        if total_cnt == 0:
-            status_text = f"● 日历同步异常({clean_text(str(err_detail)[:18])})"
+    if is_en:
+        if status == "error":
+            err_detail = calendar_data.get("error_detail") or calendar_data.get("message", "Network error")
+            status_text = f"● Sync error ({clean_text(str(err_detail)[:20])})" if total_cnt == 0 else f"● Cached ({total_cnt}) · Error"
+        elif is_mock:
+            status_text = f"● Demo schedule ({total_cnt}) · No URL"
+        elif total_cnt == 0:
+            status_text = "● No events today · Synced"
+        elif stale:
+            status_text = f"● {total_cnt} events today · Cached"
         else:
-            status_text = f"● 离线缓存({total_cnt}项) · 异常({clean_text(str(err_detail)[:14])})"
-    elif is_mock:
-        status_text = f"● 模拟日程({total_cnt}项) · 未配置URL"
-    elif total_cnt == 0:
-        status_text = "● 今日暂无日程安排 · 已与日历同步"
-    elif stale:
-        status_text = f"● 今日共 {total_cnt} 项日程 · 离线缓存"
+            status_text = f"● {total_cnt} events today · Synced"
     else:
-        status_text = f"● 今日共 {total_cnt} 项日程 · 已与日历同步"
+        if status == "error":
+            err_detail = calendar_data.get("error_detail") or calendar_data.get("message", "网络连接异常")
+            if total_cnt == 0:
+                status_text = f"● 日历同步异常({clean_text(str(err_detail)[:18])})"
+            else:
+                status_text = f"● 离线缓存({total_cnt}项) · 异常({clean_text(str(err_detail)[:14])})"
+        elif is_mock:
+            status_text = f"● 模拟日程({total_cnt}项) · 未配置URL"
+        elif total_cnt == 0:
+            status_text = "● 今日暂无日程安排 · 已与日历同步"
+        elif stale:
+            status_text = f"● 今日共 {total_cnt} 项日程 · 离线缓存"
+        else:
+            status_text = f"● 今日共 {total_cnt} 项日程 · 已与日历同步"
 
     T((14, 288), status_text, 14, BLK, False, "lm")
 

@@ -58,6 +58,28 @@ class GatewayNotifier:
     async def trigger_sync(self) -> bool:
         return await self._post_gateway("/api/trigger", read_timeout=8.0)
 
+    async def fetch_status(self) -> Optional[dict]:
+        """Fetch ESP32 gateway /api/status JSON without modifying firmware."""
+        target_url = f"{self.gateway_url}/api/status"
+        try:
+            timeout = httpx.Timeout(4.0, connect=2.5, read=3.0, write=2.0, pool=1.0)
+            limits = httpx.Limits(max_connections=2, max_keepalive_connections=0)
+            async with httpx.AsyncClient(timeout=timeout, limits=limits, follow_redirects=False) as client:
+                async with client.stream("GET", target_url) as response:
+                    if response.status_code != 200:
+                        return None
+                    body = bytearray()
+                    async for chunk in response.aiter_bytes():
+                        if len(body) + len(chunk) > 8192:
+                            return None
+                        body.extend(chunk)
+                    if not body:
+                        return None
+                    data = json.loads(body)
+                    return data if isinstance(data, dict) else None
+        except Exception:
+            return None
+
     async def trigger_calendar_mode(
         self,
         *,

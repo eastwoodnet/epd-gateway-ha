@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 import json
 import logging
 import os
@@ -57,8 +58,10 @@ from .http_views import register_http_views
 
 try:
     from homeassistant.helpers import config_validation as cv
+    from homeassistant.helpers.event import async_track_time_interval
 except ImportError:
     cv = None  # type: ignore[assignment]
+    async_track_time_interval = None  # type: ignore[assignment]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN) if cv is not None else None
 
@@ -92,7 +95,7 @@ async def _register_sidebar_panel(hass: HomeAssistant, enable: bool) -> None:
                     webcomponent_name="epd-gateway-panel",
                     sidebar_title=PANEL_TITLE,
                     sidebar_icon=PANEL_ICON,
-                    module_url=f"/{DOMAIN}_static/panel.js?v=0.4.3",
+                    module_url=f"/{DOMAIN}_static/panel.js?v=0.5.0",
                     require_admin=False,
                 )
         else:
@@ -117,6 +120,9 @@ def _register_services(hass: HomeAssistant, coordinator: EpdGatewayCoordinator) 
             title,
             duration_min,
             sender,
+            "red_alert",
+            coordinator.get_local_now(),
+            coordinator.get_language(),
         )
         coordinator.notify_listeners()
         coordinator.notifier.trigger_sync_background()
@@ -238,6 +244,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
+
+    if hasattr(hass, "async_create_task"):
+        hass.async_create_task(coordinator.async_refresh_gateway_status())
+
+    if async_track_time_interval is not None:
+        async def _poll_gateway_status(_now: Any) -> None:
+            await coordinator.async_refresh_gateway_status()
+
+        entry.async_on_unload(
+            async_track_time_interval(hass, _poll_gateway_status, timedelta(minutes=5))
+        )
+
     return True
 
 

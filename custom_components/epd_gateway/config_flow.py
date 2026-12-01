@@ -164,10 +164,10 @@ def _build_schema(defaults: Dict[str, Any]) -> vol.Schema:
                 selector.EntitySelectorConfig(domain="weather")
             ),
             _opt_suggested(CONF_INDOOR_TEMP_ENTITY, indoor_t_default): selector.EntitySelector(
-                selector.EntitySelectorConfig(domain="sensor")
+                selector.EntitySelectorConfig(domain="sensor", device_class="temperature")
             ),
             _opt_suggested(CONF_INDOOR_HUMIDITY_ENTITY, indoor_h_default): selector.EntitySelector(
-                selector.EntitySelectorConfig(domain="sensor")
+                selector.EntitySelectorConfig(domain="sensor", device_class="humidity")
             ),
             _opt_suggested(CONF_CALENDAR_ENTITY, cal_ent_default): selector.EntitySelector(
                 selector.EntitySelectorConfig(domain="calendar")

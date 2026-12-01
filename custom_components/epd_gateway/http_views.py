@@ -450,6 +450,8 @@ class EpdWeatherPreviewView(HomeAssistantView):
             w_data,
             coord.settings_mgr.settings.screen_width,
             coord.settings_mgr.settings.screen_height,
+            coord.get_local_now(),
+            coord.get_language(),
         )
         img = await coord._run_in_executor(
             raw_to_image,
@@ -522,6 +524,8 @@ class EpdCalendarPreviewView(HomeAssistantView):
             cal_data,
             coord.settings_mgr.settings.screen_width,
             coord.settings_mgr.settings.screen_height,
+            coord.get_local_now(),
+            coord.get_language(),
         )
         img = await coord._run_in_executor(
             raw_to_image,

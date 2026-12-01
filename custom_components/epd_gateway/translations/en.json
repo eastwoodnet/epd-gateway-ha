@@ -47,5 +47,18 @@
       "invalid_weather_city": "Invalid weather city name.",
       "invalid_ical_url": "iCal URL must start with http://, https://, or webcal://."
     }
+  },
+  "entity": {
+    "sensor": {
+      "active_mode": {
+        "name": "Active Display Mode"
+      },
+      "last_sync_status": {
+        "name": "Gateway Sync Status"
+      },
+      "last_sync_time": {
+        "name": "Gateway Last Sync Time"
+      }
+    }
   }
 }
